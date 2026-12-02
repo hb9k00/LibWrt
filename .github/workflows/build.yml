@@ -35,12 +35,17 @@ jobs:
 
       - name: Add OpenClash & Mihomo Core (ARM64)
         run: |
-          git clone --depth=1 https://github.com package/luci-app-openclash
+          rm -rf package/luci-app-openclash feeds/luci/applications/luci-app-openclash
+          GH_URL="https://github.com"
+          API_URL="https://api.github.com"
+          git clone --depth=1 "${GH_URL}/vernesong/OpenClash.git" package/luci-app-openclash
           mkdir -p files/etc/openclash/core
-          CORE_URL=$(curl -sL https://github.com | grep -oE 'https://[^"]+mihomo-linux-arm64-v[0-9.]+\.gz' | head -n 1)
+          CORE_URL=$(curl -sL "${API_URL}/repos/MetaCubeX/mihomo/releases/latest" | grep -oE 'https://[^"]+mihomo-linux-arm64[^"]*\.gz' | grep -v 'compatible' | head -n 1)
           echo "Downloading core from: $CORE_URL"
-          wget -qO- "$CORE_URL" | gunzip -c > files/etc/openclash/core/clash_meta
-          chmod +x files/etc/openclash/core/clash_meta
+          if [ -n "$CORE_URL" ]; then
+            wget -qO- "$CORE_URL" | gunzip -c > files/etc/openclash/core/clash_meta
+            chmod +x files/etc/openclash/core/clash_meta
+          fi
 
       - name: Load custom configuration
         run: |
