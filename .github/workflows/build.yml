@@ -1,4 +1,4 @@
-name: Build LibWrt MX5300 with OpenClash
+name: Build LibWrt MX4300 with OpenClash
 
 on:
   workflow_dispatch:
@@ -71,5 +71,5 @@ jobs:
       - name: Upload firmware to Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LibWrt-Linksys-MX5300-OpenClash
+          name: LibWrt-Linksys-MX4300-OpenClash
           path: upload/*
