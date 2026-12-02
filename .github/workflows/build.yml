@@ -1,0 +1,70 @@
+name: Build LibWrt MX5300 with OpenClash
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialization environment
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo rm -rf /etc/apt/sources.list.d/* /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo -E apt-get -qq update
+          sudo -E apt-get -qq install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache cmake cpio curl device-tree-compiler fastjar flex gawk gettext gcc-multilib g++-multilib \
+            git gperf haveged help2man intltool libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libncurses5-dev libncursesw5-dev libreadline-dev libssl-dev libtool lrzsz \
+            mkisofs msmtp nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pyelftools \
+            python3-setuptools qemu-utils rsync scons squashfs-tools subversion swig texinfo uglifyjs upx-ucl \
+            unzip vim wget xmlto xxd zlib1g-dev
+          sudo -E apt-get -qq autoremove --purge
+          sudo -E apt-get -qq clean
+          df -hT
+
+      - name: Update & Install feeds
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Add OpenClash & Mihomo Core (ARM64)
+        run: |
+          git clone --depth=1 https://github.com package/luci-app-openclash
+          mkdir -p files/etc/openclash/core
+          CORE_URL=$(curl -sL https://github.com | grep -oE 'https://[^"]+mihomo-linux-arm64-v[0-9.]+\.gz' | head -n 1)
+          echo "Downloading core from: $CORE_URL"
+          wget -qO- "$CORE_URL" | gunzip -c > files/etc/openclash/core/clash_meta
+          chmod +x files/etc/openclash/core/clash_meta
+
+      - name: Load custom configuration
+        run: |
+          make defconfig
+          cat .config | grep -E "CONFIG_TARGET_|CONFIG_PACKAGE_luci-app-openclash|CONFIG_PACKAGE_nss"
+
+      - name: Download package
+        run: |
+          make download -j$(nproc)
+          find dl -size -1024c -exec ls -l {} \;
+          find dl -size -1024c -exec rm -f {} \;
+
+      - name: Compile the firmware
+        run: |
+          make -j$(nproc) || make -j1 V=s
+
+      - name: Organize files
+        run: |
+          mkdir -p upload
+          cp -r bin/targets/*/*/*sysupgrade* upload/
+          cp -r bin/targets/*/*/*factory* upload/ || true
+
+      - name: Upload firmware to Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibWrt-Linksys-MX5300-OpenClash
+          path: upload/*
